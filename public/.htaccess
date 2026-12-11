@@ -1,30 +1,33 @@
-# Single page app routing for Apache / LiteSpeed (cPanel, Namecheap).
+# Apache / LiteSpeed (cPanel, Namecheap).
 #
-# React Router handles /blog and /blog/<slug> in the browser, but on a refresh
-# or a direct visit the server looks for a real file at that path, finds none,
-# and returns its own 404. This sends every such request to index.html so the
-# app can route it. Real files (assets, images, uploads, sitemap.xml) are still
-# served straight from disk.
+# scripts/prerender.mjs writes one HTML file per route (_pages/services.html,
+# _pages/blog/<slug>.html), so /services is served as real HTML with its own title and
+# content. Anything with no file gets a real 404 status; the 404 page is the
+# bare app shell, so a blog post published since the last build still shows.
 #
 # Vite copies everything in public/ into dist/, so this ships with the build.
+
+ErrorDocument 404 /404.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # An existing file or folder wins, so assets and uploads are untouched
-  RewriteCond %{REQUEST_FILENAME} -f [OR]
-  RewriteCond %{REQUEST_FILENAME} -d
-  RewriteRule ^ - [L]
+  # One URL per page for Google: www and trailing-slash variants 301 to the
+  # canonical https://airbridgedevs.com/path form
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.+)/$ https://%{HTTP_HOST}/$1 [R=301,L]
 
-  # Everything else is a client-side route. No RewriteBase, so index.html is
-  # resolved relative to this folder and a subdirectory install works too.
-  RewriteRule . index.html [L]
+  # /blog/some-post -> _pages/blog/some-post.html
+  RewriteCond %{DOCUMENT_ROOT}/_pages/$1.html -f
+  RewriteRule ^(.+)$ _pages/$1.html [L]
 </IfModule>
 
-# index.html must never be cached, or a browser keeps loading the old build
-# and asking for asset filenames that no longer exist
+# Pages must never be cached, or a browser keeps loading the old build and
+# asking for asset filenames that no longer exist
 <IfModule mod_headers.c>
-  <FilesMatch "index\.html$">
+  <FilesMatch "\.html$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
 </IfModule>
