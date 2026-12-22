@@ -29,7 +29,9 @@ const template = readFileSync("dist/index.html", "utf8");
 // Vite moves to the next free port if 4173 is taken; read back the one it used
 const server = await preview({ logLevel: "warn" });
 const origin = new URL(server.resolvedUrls.local[0]).origin;
-const browser = await puppeteer.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+// GitHub runners have no GPU, and Chrome no longer falls back to software WebGL
+// on its own; without this the 3D hero throws and the page renders blank
+const browser = await puppeteer.launch({ executablePath: chrome, args: ["--no-sandbox", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900 });
 // No analytics hits or pixel fires from the build
