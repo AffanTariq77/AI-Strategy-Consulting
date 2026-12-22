@@ -26,7 +26,9 @@ const chrome =
 if (!chrome) throw new Error("prerender: no Chrome found, set CHROME_PATH");
 
 const template = readFileSync("dist/index.html", "utf8");
-const server = await preview({ preview: { port: 4173, strictPort: true }, logLevel: "warn" });
+// Vite moves to the next free port if 4173 is taken; read back the one it used
+const server = await preview({ logLevel: "warn" });
+const origin = new URL(server.resolvedUrls.local[0]).origin;
 const browser = await puppeteer.launch({ executablePath: chrome, args: ["--no-sandbox"] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900 });
@@ -40,7 +42,7 @@ const escape = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/
 const pages = [];
 try {
   for (const route of ROUTES) {
-    await page.goto(`http://localhost:4173${route}`, { waitUntil: "networkidle0", timeout: 60000 });
+    await page.goto(`${origin}${route}`, { waitUntil: "networkidle0", timeout: 60000 });
     const out = await page.evaluate(() => ({
       title: document.title,
       description: document.querySelector('meta[name="description"]').content,
