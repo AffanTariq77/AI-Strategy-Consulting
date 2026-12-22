@@ -44,7 +44,12 @@ const escape = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/
 const pages = [];
 try {
   for (const route of ROUTES) {
-    await page.goto(`${origin}${route}`, { waitUntil: "networkidle0", timeout: 60000 });
+    // A third-party request that hangs on the CI network must not block the
+    // build: wait up to 30s for quiet, then snapshot whatever has rendered (the
+    // h1 check below still fails the build if the page itself did not render)
+    await page
+      .goto(`${origin}${route}`, { waitUntil: "networkidle0", timeout: 30000 })
+      .catch((e) => console.warn(`prerender: ${route} never went idle, using what rendered (${e.message})`));
     const out = await page.evaluate(() => ({
       title: document.title,
       description: document.querySelector('meta[name="description"]').content,
